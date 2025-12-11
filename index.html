@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>バスケットボール スコアボード</title>
+  
+  <!-- Tailwind CSS (デザイン用) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- React 本体 -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  
+  <!-- Babel (JSXをブラウザで動かすための変換ツール) -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  
+  <style>
+    /* 独自フォントの微調整 */
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+    /* ダブルタップによるズーム防止など */
+    button { touch-action: manipulation; }
+    /* スクロール抑制（アプリっぽく見せるため） */
+    html, body {
+        overscroll-behavior-y: none;
+    }
+  </style>
+</head>
+<body class="bg-gray-950 text-white select-none">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    // --- アイコンコンポーネント (LucideのSVGを直接定義) ---
+    const IconBase = ({ children, size = 24, className = "" }) => (
+      <svg 
+        xmlns="http://www.w3.org/2000/svg" 
+        width={size} 
+        height={size} 
+        viewBox="0 0 24 24" 
+        fill="none" 
+        stroke="currentColor" 
+        strokeWidth="2" 
+        strokeLinecap="round" 
+        strokeLinejoin="round" 
+        className={className}
+      >
+        {children}
+      </svg>
+    );
+
+    const PlayIcon = (props) => <IconBase {...props}><polygon points="5 3 19 12 5 21 5 3"></polygon></IconBase>;
+    const PauseIcon = (props) => <IconBase {...props}><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></IconBase>;
+    const RotateCcwIcon = (props) => <IconBase {...props}><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></IconBase>;
+    const PlusIcon = (props) => <IconBase {...props}><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></IconBase>;
+    const MinusIcon = (props) => <IconBase {...props}><line x1="5" y1="12" x2="19" y2="12"></line></IconBase>;
+    const Volume2Icon = (props) => <IconBase {...props}><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></IconBase>;
+    const VolumeXIcon = (props) => <IconBase {...props}><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></IconBase>;
+    const Edit2Icon = (props) => <IconBase {...props}><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></IconBase>;
+    const SettingsIcon = (props) => <IconBase {...props}><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.47a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.35a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></IconBase>;
+    const RewindIcon = (props) => <IconBase {...props}><polygon points="11 19 2 12 11 5 11 19"></polygon><polygon points="22 19 13 12 22 5 22 19"></polygon></IconBase>;
+    const MonitorIcon = (props) => <IconBase {...props}><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></IconBase>;
+    const SmartphoneIcon = (props) => <IconBase {...props}><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></IconBase>;
+    const CheckIcon = (props) => <IconBase {...props}><polyline points="20 6 9 17 4 12"></polyline></IconBase>;
+
+    // --- ブザー音ロジック ---
+    const useBuzzer = () => {
+      const audioCtxRef = useRef(null);
+
+      const initAudio = () => {
+        if (!audioCtxRef.current) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          audioCtxRef.current = new AudioContext();
+        }
+        if (audioCtxRef.current.state === 'suspended') {
+          audioCtxRef.current.resume();
+        }
+      };
+
+      const playBuzzer = (type = 'end', duration = 2.0) => {
+        if (!audioCtxRef.current) initAudio();
+        const ctx = audioCtxRef.current;
+        if (!ctx) return;
+
+        const t = ctx.currentTime;
+        const masterGain = ctx.createGain();
+        
+        const compressor = ctx.createDynamicsCompressor();
+        compressor.threshold.setValueAtTime(-5, t);
+        compressor.knee.setValueAtTime(0, t);
+        compressor.ratio.setValueAtTime(20, t);
+        compressor.attack.setValueAtTime(0.001, t);
+        compressor.release.setValueAtTime(0.2, t);
+
+        masterGain.connect(compressor);
+        compressor.connect(ctx.destination);
+
+        if (type === 'end') {
+          // スタジアムブザー
+          const osc1 = ctx.createOscillator();
+          const osc2 = ctx.createOscillator();
+          const osc3 = ctx.createOscillator();
+          const osc4 = ctx.createOscillator();
+          
+          osc1.type = 'sawtooth'; osc1.frequency.setValueAtTime(100, t);
+          osc2.type = 'sawtooth'; osc2.frequency.setValueAtTime(108, t);
+          osc3.type = 'square';   osc3.frequency.setValueAtTime(205, t);
+          osc4.type = 'sine';     osc4.frequency.setValueAtTime(50, t);
+
+          const oscGain = ctx.createGain();
+          oscGain.gain.setValueAtTime(0, t);
+          oscGain.gain.linearRampToValueAtTime(1.2, t + 0.05);
+          oscGain.gain.setValueAtTime(1.2, t + duration - 0.1);
+          oscGain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+
+          osc1.connect(oscGain); osc2.connect(oscGain); osc3.connect(oscGain); osc4.connect(oscGain);
+          oscGain.connect(masterGain);
+
+          [osc1, osc2, osc3, osc4].forEach(osc => { osc.start(t); osc.stop(t + duration); });
+        } else {
+          // ショットクロック
+          const osc1 = ctx.createOscillator();
+          const osc2 = ctx.createOscillator();
+          osc1.type = 'square';   osc1.frequency.setValueAtTime(450, t);
+          osc2.type = 'sawtooth'; osc2.frequency.setValueAtTime(580, t);
+
+          const shotDuration = Math.min(duration, 1.5);
+          const oscGain = ctx.createGain();
+          oscGain.gain.setValueAtTime(0, t);
+          oscGain.gain.linearRampToValueAtTime(0.8, t + 0.05);
+          oscGain.gain.setValueAtTime(0.8, t + shotDuration - 0.1);
+          oscGain.gain.exponentialRampToValueAtTime(0.001, t + shotDuration);
+
+          osc1.connect(oscGain); osc2.connect(oscGain);
+          oscGain.connect(masterGain);
+          [osc1, osc2].forEach(osc => { osc.start(t); osc.stop(t + shotDuration); });
+        }
+      };
+
+      return { playBuzzer, initAudio };
+    };
+
+    // --- UIコンポーネント ---
+    const Button = ({ onClick, children, className = "", variant = "primary", disabled = false, title = "" }) => {
+      const baseStyle = "flex items-center justify-center font-bold rounded shadow-sm active:scale-95 transition-transform touch-manipulation select-none";
+      const variants = {
+        primary: "bg-blue-600 hover:bg-blue-500 text-white border-b-4 border-blue-800",
+        danger: "bg-red-600 hover:bg-red-500 text-white border-b-4 border-red-800",
+        success: "bg-green-600 hover:bg-green-500 text-white border-b-4 border-green-800",
+        warning: "bg-yellow-500 hover:bg-yellow-400 text-black border-b-4 border-yellow-700",
+        neutral: "bg-gray-700 hover:bg-gray-600 text-white border-b-4 border-gray-900",
+        ghost: "bg-transparent hover:bg-white/10 text-gray-300 border-none",
+        outline: "bg-transparent border-2 border-gray-600 text-gray-300 hover:bg-gray-800",
+      };
+
+      return (
+        <button
+          onClick={onClick}
+          disabled={disabled}
+          title={title}
+          className={`${baseStyle} ${variants[variant]} ${className} ${disabled ? 'opacity-50 cursor-not-allowed active:scale-100' : ''}`}
+        >
+          {children}
+        </button>
+      );
+    };
+
+    // --- メインアプリ ---
+    function BasketballScoreboard() {
+      // 状態管理
+      const [gameTime, setGameTime] = useState(600);
+      const [initialGameTime, setInitialGameTime] = useState(600);
+      const [shotTime, setShotTime] = useState(24);
+      const [isGameRunning, setIsGameRunning] = useState(false);
+      const [isShotClockRunning, setIsShotClockRunning] = useState(false);
+      const [period, setPeriod] = useState(1);
+      const [possession, setPossession] = useState(null);
+
+      const [homeScore, setHomeScore] = useState(0);
+      const [guestScore, setGuestScore] = useState(0);
+      const [homeName, setHomeName] = useState("HOME");
+      const [guestName, setGuestName] = useState("GUEST");
+      const [homeFouls, setHomeFouls] = useState(0);
+      const [guestFouls, setGuestFouls] = useState(0);
+      const [homeTimeouts, setHomeTimeouts] = useState(3);
+      const [guestTimeouts, setGuestTimeouts] = useState(3);
+
+      const [isTimeEditMode, setIsTimeEditMode] = useState(false);
+      const [isShotEditMode, setIsShotEditMode] = useState(false);
+      const [showSettings, setShowSettings] = useState(false);
+      
+      const [buzzerDuration, setBuzzerDuration] = useState(2.0);
+      const [soundEnabled, setSoundEnabled] = useState(true);
+      const [layoutMode, setLayoutMode] = useState('auto');
+      const [showShotClock, setShowShotClock] = useState(true);
+
+      const [editMinutes, setEditMinutes] = useState("");
+      const [editSeconds, setEditSeconds] = useState("");
+      const [editShotSeconds, setEditShotSeconds] = useState("");
+
+      const { playBuzzer, initAudio } = useBuzzer();
+      const timerRef = useRef(null);
+
+      // タイマーロジック
+      useEffect(() => {
+        if (isGameRunning || isShotClockRunning) {
+          timerRef.current = setInterval(() => {
+            if (isGameRunning) {
+              setGameTime((prev) => {
+                if (prev <= 0.1) {
+                  handleGameStop();
+                  if (soundEnabled) playBuzzer('end', buzzerDuration);
+                  return 0;
+                }
+                return prev - 0.1;
+              });
+            }
+
+            if (isShotClockRunning && showShotClock) {
+              setShotTime((prev) => {
+                if (prev <= 0.1) {
+                  handleGameStop();
+                  if (soundEnabled) playBuzzer('shotclock', 1.5);
+                  return 0;
+                }
+                return prev - 0.1;
+              });
+            }
+          }, 100);
+        } else {
+          if (timerRef.current) clearInterval(timerRef.current);
+        }
+        return () => { if (timerRef.current) clearInterval(timerRef.current); };
+      }, [isGameRunning, isShotClockRunning, soundEnabled, buzzerDuration, showShotClock]);
+
+      const handleGameStart = () => {
+        initAudio();
+        if (gameTime > 0) {
+          setIsGameRunning(true);
+          setIsTimeEditMode(false);
+          setIsShotEditMode(false);
+        }
+      };
+
+      const handleGameStop = () => {
+        setIsGameRunning(false);
+        setIsShotClockRunning(false);
+        if (timerRef.current) clearInterval(timerRef.current);
+      };
+
+      const toggleShotClock = () => {
+        initAudio();
+        if (shotTime <= 0) return;
+        setIsShotClockRunning(!isShotClockRunning);
+      };
+
+      const resetShotClock = (seconds) => {
+        setShotTime(seconds);
+      };
+
+      const resetGameTime = () => {
+        handleGameStop();
+        setGameTime(initialGameTime);
+        setShotTime(24);
+      };
+
+      // 編集ロジック
+      const openTimeEdit = () => {
+        if (isGameRunning) return;
+        const m = Math.floor(gameTime / 60);
+        const s = Math.floor(gameTime % 60);
+        setEditMinutes(m.toString());
+        setEditSeconds(s.toString().padStart(2, '0'));
+        setIsTimeEditMode(true);
+      };
+
+      const saveTimeEdit = () => {
+        const m = parseInt(editMinutes) || 0;
+        const s = parseInt(editSeconds) || 0;
+        const total = m * 60 + s;
+        setGameTime(total);
+        setInitialGameTime(total);
+        setIsTimeEditMode(false);
+      };
+
+      const openShotEdit = () => {
+        if (isShotClockRunning) return;
+        setEditShotSeconds(Math.floor(shotTime).toString());
+        setIsShotEditMode(true);
+      };
+
+      const saveShotEdit = () => {
+        const s = parseFloat(editShotSeconds) || 0;
+        setShotTime(s);
+        setIsShotEditMode(false);
+      };
+
+      const formatTime = (seconds) => {
+        const m = Math.floor(seconds / 60);
+        const s = Math.floor(seconds % 60);
+        const ms = Math.floor((seconds % 1) * 10);
+        if (m === 0 && seconds > 0 && seconds < 60) return `${s}.${ms}`;
+        return `${m}:${s.toString().padStart(2, '0')}`;
+      };
+
+      const adjustScore = (team, amount) => {
+        if (team === 'home') setHomeScore(Math.max(0, homeScore + amount));
+        else setGuestScore(Math.max(0, guestScore + amount));
+      };
+
+      // サブコンポーネント: チームパネル
+      const TeamPanel = ({ side, name, setName, score, fouls, timeouts, setFouls, setTimeouts }) => (
+        <div className={`flex flex-col gap-3 p-4 rounded-xl flex-1 bg-gray-900 border-2 transition-all duration-300 ${possession === side ? 'border-yellow-500 shadow-[0_0_15px_rgba(234,179,8,0.3)]' : 'border-gray-800 shadow-lg'}`}>
+          <div className="relative group mb-1">
+            <input value={name} onChange={(e) => setName(e.target.value)} className="w-full bg-transparent text-center text-2xl md:text-4xl font-black uppercase tracking-wider outline-none border-b-2 border-transparent focus:border-white transition-colors text-white" placeholder="TEAM NAME" />
+            <Edit2Icon className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" size={16} />
+          </div>
+          <div className="bg-black rounded-lg py-2 border border-gray-800 relative overflow-hidden flex-1 flex items-center justify-center min-h-[120px]">
+            <div className={`text-[6rem] lg:text-[10rem] font-mono leading-none text-center tabular-nums tracking-tighter ${side === 'home' ? 'text-red-500' : 'text-green-500'}`} style={{ textShadow: '0 0 20px rgba(255,0,0,0.3)' }}>{score}</div>
+          </div>
+          <div className="grid grid-cols-4 gap-2">
+            <Button onClick={() => adjustScore(side, 1)} variant="neutral" className="text-sm py-3">+1</Button>
+            <Button onClick={() => adjustScore(side, 2)} variant="neutral" className="text-sm py-3">+2</Button>
+            <Button onClick={() => adjustScore(side, 3)} variant="neutral" className="text-sm py-3">+3</Button>
+            <Button onClick={() => adjustScore(side, -1)} variant="neutral" className="text-sm py-3">-1</Button>
+          </div>
+          <div className="grid grid-cols-2 gap-3 mt-1">
+            <div className="bg-gray-800 p-2 rounded text-center">
+              <div className="text-[10px] text-gray-400 mb-1 uppercase tracking-wider">Fouls</div>
+              <div className="flex items-center justify-between px-1">
+                <button onClick={() => setFouls(p => Math.max(0, p - 1))} className="text-gray-500 hover:text-white p-1 active:scale-90"><MinusIcon size={16}/></button>
+                <span className={`text-2xl font-bold ${fouls >= 5 ? 'text-red-500' : 'text-white'}`}>{fouls}</span>
+                <button onClick={() => setFouls(p => p + 1)} className="text-gray-500 hover:text-white p-1 active:scale-90"><PlusIcon size={16}/></button>
+              </div>
+            </div>
+            <div className="bg-gray-800 p-2 rounded text-center">
+              <div className="text-[10px] text-gray-400 mb-1 uppercase tracking-wider">Timeouts</div>
+              <div className="flex items-center justify-between px-1">
+                <button onClick={() => setTimeouts(p => Math.max(0, p - 1))} className="text-gray-500 hover:text-white p-1 active:scale-90"><MinusIcon size={16}/></button>
+                <span className="text-2xl font-bold text-yellow-500">{timeouts}</span>
+                <button onClick={() => setTimeouts(p => p + 1)} className="text-gray-500 hover:text-white p-1 active:scale-90"><PlusIcon size={16}/></button>
+              </div>
+            </div>
+          </div>
+          <button onClick={() => setPossession(possession === side ? null : side)} className={`mt-1 py-2 text-xs font-bold rounded uppercase tracking-widest transition-colors ${possession === side ? 'bg-yellow-600 text-black shadow-lg' : 'bg-gray-800 text-gray-500 hover:bg-gray-700'}`}>Possession</button>
+        </div>
+      );
+
+      // 設定モーダル
+      const SettingsModal = () => (
+        <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-gray-900 border border-gray-700 rounded-2xl w-full max-w-md p-6 shadow-2xl">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-xl font-bold text-white flex items-center gap-2"><SettingsIcon className="text-orange-500"/> Settings</h2>
+              <button onClick={() => setShowSettings(false)} className="text-gray-400 hover:text-white"><IconBase size={20}><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></IconBase></button>
+            </div>
+            <div className="space-y-6">
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-gray-300 block">ブザー音の長さ (秒): {buzzerDuration}s</label>
+                <input type="range" min="0.5" max="5" step="0.5" value={buzzerDuration} onChange={(e) => setBuzzerDuration(parseFloat(e.target.value))} className="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-orange-500" />
+                <div className="flex justify-end"><Button onClick={() => playBuzzer('end', buzzerDuration)} variant="outline" className="text-xs px-3 py-1">視聴テスト</Button></div>
+              </div>
+              <hr className="border-gray-800" />
+              <div className="space-y-3">
+                <label className="text-sm font-medium text-gray-300 block">画面レイアウト</label>
+                <div className="grid grid-cols-3 gap-2">
+                  <button onClick={() => setLayoutMode('auto')} className={`p-2 rounded border text-sm flex flex-col items-center gap-1 ${layoutMode === 'auto' ? 'bg-blue-900 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400'}`}><MonitorIcon size={16} /> 自動</button>
+                  <button onClick={() => setLayoutMode('landscape')} className={`p-2 rounded border text-sm flex flex-col items-center gap-1 ${layoutMode === 'landscape' ? 'bg-blue-900 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400'}`}><div className="rotate-90"><SmartphoneIcon size={16} /></div> 横固定</button>
+                  <button onClick={() => setLayoutMode('portrait')} className={`p-2 rounded border text-sm flex flex-col items-center gap-1 ${layoutMode === 'portrait' ? 'bg-blue-900 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400'}`}><SmartphoneIcon size={16} /> 縦固定</button>
+                </div>
+              </div>
+              <hr className="border-gray-800" />
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-gray-300">ショットクロックを表示</span>
+                <button onClick={() => setShowShotClock(!showShotClock)} className={`w-12 h-6 rounded-full p-1 transition-colors ${showShotClock ? 'bg-green-600' : 'bg-gray-700'}`}><div className={`w-4 h-4 bg-white rounded-full transition-transform ${showShotClock ? 'translate-x-6' : 'translate-x-0'}`} /></button>
+              </div>
+              <Button onClick={() => setShowSettings(false)} variant="primary" className="w-full mt-4">閉じる</Button>
+            </div>
+          </div>
+        </div>
+      );
+
+      const getContainerClass = () => {
+        if (layoutMode === 'landscape') return 'flex-row';
+        if (layoutMode === 'portrait') return 'flex-col';
+        return 'flex-col md:flex-row';
+      };
+      const getTeamPanelWidth = () => {
+        if (layoutMode === 'landscape') return 'w-1/3';
+        if (layoutMode === 'portrait') return 'w-full';
+        return 'w-full md:w-1/3';
+      };
+      const getCenterPanelWidth = () => {
+        if (layoutMode === 'landscape') return 'w-1/3 order-none';
+        if (layoutMode === 'portrait') return 'w-full order-first';
+        return 'w-full md:w-1/3 order-first md:order-none';
+      };
+
+      return (
+        <div className="min-h-screen flex flex-col overflow-hidden">
+          <header className="bg-gray-900 border-b border-gray-800 p-3 flex justify-between items-center z-20 shrink-0">
+            <div className="flex items-center gap-2">
+              <button onClick={() => setShowSettings(true)} className="bg-gray-800 hover:bg-gray-700 p-2 rounded transition-colors text-gray-200"><SettingsIcon size={20} /></button>
+              <span className="font-bold hidden sm:inline tracking-wider">PRO BASKETBALL TIMER</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button onClick={() => setSoundEnabled(!soundEnabled)} className="p-2 rounded hover:bg-gray-800 text-gray-400 hover:text-white transition-colors">{soundEnabled ? <Volume2Icon size={20} /> : <VolumeXIcon size={20} />}</button>
+              <div className="h-6 w-px bg-gray-700 mx-2"></div>
+              <Button onClick={resetGameTime} variant="ghost" className="text-xs text-red-400 hover:text-red-300"><RotateCcwIcon size={14} className="mr-1" /> RESET</Button>
+            </div>
+          </header>
+
+          <main className={`flex-1 flex gap-4 p-2 md:p-4 max-w-7xl mx-auto w-full items-stretch transition-all duration-300 ${getContainerClass()}`}>
+            <div className={getTeamPanelWidth()}>
+              <TeamPanel side="home" name={homeName} setName={setHomeName} score={homeScore} fouls={homeFouls} timeouts={homeTimeouts} setFouls={setHomeFouls} setTimeouts={setHomeTimeouts} />
+            </div>
+
+            <div className={`flex flex-col gap-3 ${getCenterPanelWidth()}`}>
+              <div onClick={() => !isGameRunning && openTimeEdit()} className={`bg-black rounded-xl p-4 border-2 flex flex-col items-center justify-center relative cursor-pointer group transition-colors hover:border-gray-600 flex-grow min-h-[200px] ${isGameRunning ? 'border-gray-800 cursor-default' : 'border-gray-800'}`}>
+                <div className="text-gray-500 font-bold tracking-[0.2em] text-xs mb-1">GAME CLOCK</div>
+                {!isTimeEditMode ? (
+                  <div className={`text-[4.5rem] lg:text-[6.5rem] leading-none font-mono tabular-nums tracking-tight select-none ${gameTime <= 0 ? 'text-red-600 animate-pulse' : 'text-yellow-400'} ${!isGameRunning ? 'group-hover:text-yellow-200 transition-colors' : ''}`}>{formatTime(Math.ceil(gameTime))}</div>
+                ) : (
+                  <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                    <input type="number" value={editMinutes} onChange={(e) => setEditMinutes(e.target.value)} className="bg-gray-800 text-white text-5xl font-mono w-24 p-2 rounded text-center border border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-400" placeholder="MM" autoFocus />
+                    <span className="text-4xl text-gray-500">:</span>
+                    <input type="number" value={editSeconds} onChange={(e) => setEditSeconds(e.target.value)} className="bg-gray-800 text-white text-5xl font-mono w-24 p-2 rounded text-center border border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-400" placeholder="SS" />
+                    <button onClick={saveTimeEdit} className="ml-2 bg-green-600 hover:bg-green-500 text-white p-2 rounded-full shadow-lg"><CheckIcon size={24} /></button>
+                  </div>
+                )}
+                {!isGameRunning && !isTimeEditMode && <div className="absolute top-2 right-2 text-gray-600 opacity-0 group-hover:opacity-100 transition-opacity"><Edit2Icon size={16} /></div>}
+                {!isTimeEditMode && (
+                  <div className="flex gap-2 mt-4 w-full px-2" onClick={(e) => e.stopPropagation()}>
+                    {!isGameRunning ? (
+                      <Button onClick={handleGameStart} variant="success" className="flex-1 py-3 text-lg shadow-lg shadow-green-900/20"><PlayIcon fill="currentColor" className="mr-1" /> START</Button>
+                    ) : (
+                      <Button onClick={handleGameStop} variant="danger" className="flex-1 py-3 text-lg shadow-lg shadow-red-900/20"><PauseIcon fill="currentColor" className="mr-1" /> STOP</Button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {showShotClock && (
+                <div className="bg-gray-900 rounded-xl p-3 border border-gray-700 flex flex-col items-center shadow-lg relative">
+                  <div className="flex items-center justify-center w-full relative mb-1"><div className="text-gray-500 font-bold text-[10px] tracking-widest">SHOT CLOCK</div></div>
+                  {!isShotEditMode ? (
+                    <div onClick={openShotEdit} className={`text-6xl font-mono tabular-nums mb-3 leading-none transition-colors duration-200 cursor-pointer hover:bg-gray-800 rounded px-4 ${shotTime <= 5 ? 'text-red-500' : 'text-red-600'}`}>{Math.floor(shotTime)}</div>
+                  ) : (
+                    <div className="flex items-center gap-2 mb-3">
+                      <input type="number" value={editShotSeconds} onChange={(e) => setEditShotSeconds(e.target.value)} className="bg-gray-800 text-red-500 text-5xl font-mono w-28 p-1 rounded text-center border border-red-500 focus:outline-none" autoFocus />
+                      <button onClick={saveShotEdit} className="text-green-500 p-1"><CheckIcon size={28}/></button>
+                    </div>
+                  )}
+                  <div className="flex gap-2 w-full">
+                    <Button onClick={() => resetShotClock(24)} variant="neutral" className="flex-1 py-2 text-xl font-black">24</Button>
+                    <Button onClick={() => resetShotClock(14)} variant="neutral" className="flex-1 py-2 text-xl font-black">14</Button>
+                    <Button onClick={toggleShotClock} variant={isShotClockRunning ? "danger" : "success"} className="w-14" title={isShotClockRunning ? "Stop Shot Clock" : "Start Shot Clock"}>{isShotClockRunning ? <PauseIcon size={18}/> : <PlayIcon size={18}/>}</Button>
+                  </div>
+                </div>
+              )}
+
+              <div className="bg-gray-800 rounded-xl p-3 flex flex-col items-center justify-center flex-1 min-h-[80px]">
+                <span className="text-gray-400 text-[10px] font-bold mb-1 uppercase tracking-wider">Period</span>
+                <div className="flex items-center gap-6">
+                  <button onClick={() => setPeriod(Math.max(1, period - 1))} className="text-gray-500 hover:text-white p-2 active:scale-90"><RewindIcon size={20}/></button>
+                  <span className="text-4xl font-bold text-green-400">Q{period}</span>
+                  <button onClick={() => setPeriod(Math.min(4, period + 1))} className="text-gray-500 hover:text-white p-2 active:scale-90"><PlayIcon size={20}/></button>
+                </div>
+              </div>
+            </div>
+
+            <div className={getTeamPanelWidth()}>
+              <TeamPanel side="guest" name={guestName} setName={setGuestName} score={guestScore} fouls={guestFouls} timeouts={guestTimeouts} setFouls={setGuestFouls} setTimeouts={setGuestTimeouts} />
+            </div>
+          </main>
+          {showSettings && <SettingsModal />}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<BasketballScoreboard />);
+  </script>
+</body>
+</html>
