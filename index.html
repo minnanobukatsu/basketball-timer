@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>バスケットボール スコアボード</title>
+  <title>バスケデジタイマー</title>
   
   <!-- Tailwind CSS (デザイン用) -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -23,6 +23,10 @@
     /* スクロール抑制（アプリっぽく見せるため） */
     html, body {
         overscroll-behavior-y: none;
+    }
+    /* ガイドモーダル内のスクロールは許可 */
+    .overflow-y-auto {
+        overscroll-behavior-y: auto;
     }
   </style>
 </head>
@@ -63,6 +67,9 @@
     const MonitorIcon = (props) => <IconBase {...props}><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></IconBase>;
     const SmartphoneIcon = (props) => <IconBase {...props}><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></IconBase>;
     const CheckIcon = (props) => <IconBase {...props}><polyline points="20 6 9 17 4 12"></polyline></IconBase>;
+    const HelpCircleIcon = (props) => <IconBase {...props}><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></IconBase>;
+    const XIcon = (props) => <IconBase {...props}><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></IconBase>;
+
 
     // --- ブザー音ロジック ---
     const useBuzzer = () => {
@@ -189,6 +196,7 @@
       const [isTimeEditMode, setIsTimeEditMode] = useState(false);
       const [isShotEditMode, setIsShotEditMode] = useState(false);
       const [showSettings, setShowSettings] = useState(false);
+      const [showHelp, setShowHelp] = useState(false); // ガイドモーダル用
       
       const [buzzerDuration, setBuzzerDuration] = useState(2.0);
       const [soundEnabled, setSoundEnabled] = useState(true);
@@ -313,7 +321,7 @@
       const TeamPanel = ({ side, name, setName, score, fouls, timeouts, setFouls, setTimeouts }) => (
         <div className={`flex flex-col gap-3 p-4 rounded-xl flex-1 bg-gray-900 border-2 transition-all duration-300 ${possession === side ? 'border-yellow-500 shadow-[0_0_15px_rgba(234,179,8,0.3)]' : 'border-gray-800 shadow-lg'}`}>
           <div className="relative group mb-1">
-            <input value={name} onChange={(e) => setName(e.target.value)} className="w-full bg-transparent text-center text-2xl md:text-4xl font-black uppercase tracking-wider outline-none border-b-2 border-transparent focus:border-white transition-colors text-white" placeholder="TEAM NAME" />
+            <input value={name} onChange={(e) => setName(e.target.value)} className="w-full bg-transparent text-center text-2xl md:text-4xl font-black uppercase tracking-wider outline-none border-b-2 border-transparent focus:border-white transition-colors text-white" placeholder="チーム名" />
             <Edit2Icon className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" size={16} />
           </div>
           <div className="bg-black rounded-lg py-2 border border-gray-800 relative overflow-hidden flex-1 flex items-center justify-center min-h-[120px]">
@@ -327,7 +335,7 @@
           </div>
           <div className="grid grid-cols-2 gap-3 mt-1">
             <div className="bg-gray-800 p-2 rounded text-center">
-              <div className="text-[10px] text-gray-400 mb-1 uppercase tracking-wider">Fouls</div>
+              <div className="text-[10px] text-gray-400 mb-1 uppercase tracking-wider">ファウル</div>
               <div className="flex items-center justify-between px-1">
                 <button onClick={() => setFouls(p => Math.max(0, p - 1))} className="text-gray-500 hover:text-white p-1 active:scale-90"><MinusIcon size={16}/></button>
                 <span className={`text-2xl font-bold ${fouls >= 5 ? 'text-red-500' : 'text-white'}`}>{fouls}</span>
@@ -335,7 +343,7 @@
               </div>
             </div>
             <div className="bg-gray-800 p-2 rounded text-center">
-              <div className="text-[10px] text-gray-400 mb-1 uppercase tracking-wider">Timeouts</div>
+              <div className="text-[10px] text-gray-400 mb-1 uppercase tracking-wider">タイムアウト</div>
               <div className="flex items-center justify-between px-1">
                 <button onClick={() => setTimeouts(p => Math.max(0, p - 1))} className="text-gray-500 hover:text-white p-1 active:scale-90"><MinusIcon size={16}/></button>
                 <span className="text-2xl font-bold text-yellow-500">{timeouts}</span>
@@ -343,7 +351,7 @@
               </div>
             </div>
           </div>
-          <button onClick={() => setPossession(possession === side ? null : side)} className={`mt-1 py-2 text-xs font-bold rounded uppercase tracking-widest transition-colors ${possession === side ? 'bg-yellow-600 text-black shadow-lg' : 'bg-gray-800 text-gray-500 hover:bg-gray-700'}`}>Possession</button>
+          <button onClick={() => setPossession(possession === side ? null : side)} className={`mt-1 py-2 text-xs font-bold rounded uppercase tracking-widest transition-colors ${possession === side ? 'bg-yellow-600 text-black shadow-lg' : 'bg-gray-800 text-gray-500 hover:bg-gray-700'}`}>ポゼッション</button>
         </div>
       );
 
@@ -352,8 +360,8 @@
         <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-gray-900 border border-gray-700 rounded-2xl w-full max-w-md p-6 shadow-2xl">
             <div className="flex justify-between items-center mb-6">
-              <h2 className="text-xl font-bold text-white flex items-center gap-2"><SettingsIcon className="text-orange-500"/> Settings</h2>
-              <button onClick={() => setShowSettings(false)} className="text-gray-400 hover:text-white"><IconBase size={20}><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></IconBase></button>
+              <h2 className="text-xl font-bold text-white flex items-center gap-2"><SettingsIcon className="text-orange-500"/> 設定</h2>
+              <button onClick={() => setShowSettings(false)} className="text-gray-400 hover:text-white"><XIcon size={20}/></button>
             </div>
             <div className="space-y-6">
               <div className="space-y-2">
@@ -381,6 +389,77 @@
         </div>
       );
 
+      // 使い方ガイドモーダル
+      const HelpModal = () => (
+        <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-gray-900 border border-gray-700 rounded-2xl w-full max-w-2xl p-6 shadow-2xl flex flex-col max-h-[90vh]">
+            <div className="flex justify-between items-center mb-4 shrink-0">
+              <h2 className="text-xl font-bold text-white flex items-center gap-2"><HelpCircleIcon className="text-blue-400"/> 使い方ガイド</h2>
+              <button onClick={() => setShowHelp(false)} className="text-gray-400 hover:text-white"><XIcon size={20}/></button>
+            </div>
+            
+            <div className="overflow-y-auto pr-2 space-y-6 text-gray-300">
+              <section>
+                <h3 className="text-white font-bold mb-2 flex items-center gap-2 border-b border-gray-700 pb-1">① 基本操作 (試合時間)</h3>
+                <p className="text-sm mb-2">画面中央の大きな時間が「試合時間」です。</p>
+                <ul className="list-disc list-inside text-sm space-y-1 ml-2">
+                  <li><strong className="text-green-400">スタート / ストップ</strong>：ボタンを押してタイマーを開始・停止します。</li>
+                  <li><strong className="text-yellow-400">時間の修正</strong>：停止中に「数字部分」をクリックすると、時間を直接入力して修正できます。</li>
+                  <li><strong className="text-red-400">リセット</strong>：右上の「リセット」ボタンで初期状態に戻ります。</li>
+                </ul>
+              </section>
+
+              <section>
+                <h3 className="text-white font-bold mb-2 flex items-center gap-2 border-b border-gray-700 pb-1">② ショットクロック</h3>
+                <p className="text-sm mb-2">中央下部にある赤い数字がショットクロックです。</p>
+                <ul className="list-disc list-inside text-sm space-y-1 ml-2">
+                  <li><strong className="text-white">連動</strong>：試合時間のスタートに合わせて自動で動きます。</li>
+                  <li><strong className="text-white">個別操作</strong>：横の再生ボタン(▶)で、ショットクロックだけを止めることも可能です。</li>
+                  <li><strong className="text-white">24 / 14</strong>：ボタンを押すと瞬時に秒数がセットされます。</li>
+                  <li><strong className="text-yellow-400">時間の修正</strong>：停止中に「数字部分」をクリックすると修正できます。</li>
+                </ul>
+              </section>
+
+              <section>
+                <h3 className="text-white font-bold mb-2 flex items-center gap-2 border-b border-gray-700 pb-1">③ スコアとチーム管理</h3>
+                <ul className="list-disc list-inside text-sm space-y-1 ml-2">
+                  <li><strong className="text-white">点数</strong>：「+1」「+2」などのボタンで加点します。</li>
+                  <li><strong className="text-white">チーム名</strong>：「HOME」「GUEST」と書かれている部分をクリックすると、好きな名前に書き換えられます。</li>
+                  <li><strong className="text-yellow-500">ポゼッション</strong>：下のボタンを押すと、攻撃権を持っているチームが光ります。</li>
+                </ul>
+              </section>
+
+              <section>
+                <h3 className="text-white font-bold mb-2 flex items-center gap-2 border-b border-gray-700 pb-1">④ 設定メニュー詳細</h3>
+                <p className="text-sm mb-2">右上の歯車アイコン<SettingsIcon size={14} className="inline mx-1"/>から以下の変更が可能です。</p>
+                <ul className="list-disc list-inside text-sm space-y-1 ml-2">
+                  <li><strong className="text-orange-400">ブザー音の長さ</strong>：スライダーで音の長さを0.5秒〜5秒の間で調整できます。「視聴テスト」で音量や長さの確認が可能です。</li>
+                  <li><strong className="text-orange-400">画面レイアウト</strong>：
+                    <ul className="list-none ml-4 mt-1 text-gray-400 text-xs">
+                      <li>・自動：端末の向きに従います。</li>
+                      <li>・横固定/縦固定：端末の回転ロックに関わらず表示を固定します。</li>
+                    </ul>
+                  </li>
+                  <li><strong className="text-orange-400">ショットクロック表示</strong>：スイッチを切り替えることで、ショットクロックの表示/非表示を選べます。</li>
+                </ul>
+              </section>
+
+              <section>
+                <h3 className="text-white font-bold mb-2 flex items-center gap-2 border-b border-gray-700 pb-1">⑤ その他</h3>
+                <ul className="list-disc list-inside text-sm space-y-1 ml-2">
+                  <li><strong className="text-white">ファウル・タイムアウト</strong>：「+」「-」ボタンで数を管理します。</li>
+                  <li><strong className="text-blue-400">音について</strong>：ブラウザの制限により、最初の1回目は音が鳴らないことがあります。試合開始前に一度スタートボタンを押して音を確認してください。</li>
+                </ul>
+              </section>
+            </div>
+
+            <div className="mt-4 shrink-0">
+              <Button onClick={() => setShowHelp(false)} variant="primary" className="w-full">理解しました</Button>
+            </div>
+          </div>
+        </div>
+      );
+
       const getContainerClass = () => {
         if (layoutMode === 'landscape') return 'flex-row';
         if (layoutMode === 'portrait') return 'flex-col';
@@ -401,13 +480,14 @@
         <div className="min-h-screen flex flex-col overflow-hidden">
           <header className="bg-gray-900 border-b border-gray-800 p-3 flex justify-between items-center z-20 shrink-0">
             <div className="flex items-center gap-2">
-              <button onClick={() => setShowSettings(true)} className="bg-gray-800 hover:bg-gray-700 p-2 rounded transition-colors text-gray-200"><SettingsIcon size={20} /></button>
-              <span className="font-bold hidden sm:inline tracking-wider">PRO BASKETBALL TIMER</span>
+              <button onClick={() => setShowSettings(true)} className="bg-gray-800 hover:bg-gray-700 p-2 rounded transition-colors text-gray-200" title="設定"><SettingsIcon size={20} /></button>
+              <button onClick={() => setShowHelp(true)} className="bg-gray-800 hover:bg-gray-700 p-2 rounded transition-colors text-blue-300" title="使い方ガイド"><HelpCircleIcon size={20} /></button>
+              <span className="font-bold hidden sm:inline tracking-wider ml-2">バスケデジタイマー</span>
             </div>
             <div className="flex items-center gap-2">
               <button onClick={() => setSoundEnabled(!soundEnabled)} className="p-2 rounded hover:bg-gray-800 text-gray-400 hover:text-white transition-colors">{soundEnabled ? <Volume2Icon size={20} /> : <VolumeXIcon size={20} />}</button>
               <div className="h-6 w-px bg-gray-700 mx-2"></div>
-              <Button onClick={resetGameTime} variant="ghost" className="text-xs text-red-400 hover:text-red-300"><RotateCcwIcon size={14} className="mr-1" /> RESET</Button>
+              <Button onClick={resetGameTime} variant="ghost" className="text-xs text-red-400 hover:text-red-300"><RotateCcwIcon size={14} className="mr-1" /> リセット</Button>
             </div>
           </header>
 
@@ -418,14 +498,14 @@
 
             <div className={`flex flex-col gap-3 ${getCenterPanelWidth()}`}>
               <div onClick={() => !isGameRunning && openTimeEdit()} className={`bg-black rounded-xl p-4 border-2 flex flex-col items-center justify-center relative cursor-pointer group transition-colors hover:border-gray-600 flex-grow min-h-[200px] ${isGameRunning ? 'border-gray-800 cursor-default' : 'border-gray-800'}`}>
-                <div className="text-gray-500 font-bold tracking-[0.2em] text-xs mb-1">GAME CLOCK</div>
+                <div className="text-gray-500 font-bold tracking-[0.2em] text-xs mb-1">ゲーム時間</div>
                 {!isTimeEditMode ? (
                   <div className={`text-[4.5rem] lg:text-[6.5rem] leading-none font-mono tabular-nums tracking-tight select-none ${gameTime <= 0 ? 'text-red-600 animate-pulse' : 'text-yellow-400'} ${!isGameRunning ? 'group-hover:text-yellow-200 transition-colors' : ''}`}>{formatTime(Math.ceil(gameTime))}</div>
                 ) : (
                   <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                    <input type="number" value={editMinutes} onChange={(e) => setEditMinutes(e.target.value)} className="bg-gray-800 text-white text-5xl font-mono w-24 p-2 rounded text-center border border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-400" placeholder="MM" autoFocus />
+                    <input type="number" value={editMinutes} onChange={(e) => setEditMinutes(e.target.value)} className="bg-gray-800 text-white text-5xl font-mono w-24 p-2 rounded text-center border border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-400" placeholder="分" autoFocus />
                     <span className="text-4xl text-gray-500">:</span>
-                    <input type="number" value={editSeconds} onChange={(e) => setEditSeconds(e.target.value)} className="bg-gray-800 text-white text-5xl font-mono w-24 p-2 rounded text-center border border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-400" placeholder="SS" />
+                    <input type="number" value={editSeconds} onChange={(e) => setEditSeconds(e.target.value)} className="bg-gray-800 text-white text-5xl font-mono w-24 p-2 rounded text-center border border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-400" placeholder="秒" />
                     <button onClick={saveTimeEdit} className="ml-2 bg-green-600 hover:bg-green-500 text-white p-2 rounded-full shadow-lg"><CheckIcon size={24} /></button>
                   </div>
                 )}
@@ -433,9 +513,9 @@
                 {!isTimeEditMode && (
                   <div className="flex gap-2 mt-4 w-full px-2" onClick={(e) => e.stopPropagation()}>
                     {!isGameRunning ? (
-                      <Button onClick={handleGameStart} variant="success" className="flex-1 py-3 text-lg shadow-lg shadow-green-900/20"><PlayIcon fill="currentColor" className="mr-1" /> START</Button>
+                      <Button onClick={handleGameStart} variant="success" className="flex-1 py-3 text-lg shadow-lg shadow-green-900/20"><PlayIcon fill="currentColor" className="mr-1" /> スタート</Button>
                     ) : (
-                      <Button onClick={handleGameStop} variant="danger" className="flex-1 py-3 text-lg shadow-lg shadow-red-900/20"><PauseIcon fill="currentColor" className="mr-1" /> STOP</Button>
+                      <Button onClick={handleGameStop} variant="danger" className="flex-1 py-3 text-lg shadow-lg shadow-red-900/20"><PauseIcon fill="currentColor" className="mr-1" /> ストップ</Button>
                     )}
                   </div>
                 )}
@@ -443,7 +523,7 @@
 
               {showShotClock && (
                 <div className="bg-gray-900 rounded-xl p-3 border border-gray-700 flex flex-col items-center shadow-lg relative">
-                  <div className="flex items-center justify-center w-full relative mb-1"><div className="text-gray-500 font-bold text-[10px] tracking-widest">SHOT CLOCK</div></div>
+                  <div className="flex items-center justify-center w-full relative mb-1"><div className="text-gray-500 font-bold text-[10px] tracking-widest">ショットクロック</div></div>
                   {!isShotEditMode ? (
                     <div onClick={openShotEdit} className={`text-6xl font-mono tabular-nums mb-3 leading-none transition-colors duration-200 cursor-pointer hover:bg-gray-800 rounded px-4 ${shotTime <= 5 ? 'text-red-500' : 'text-red-600'}`}>{Math.floor(shotTime)}</div>
                   ) : (
@@ -455,13 +535,13 @@
                   <div className="flex gap-2 w-full">
                     <Button onClick={() => resetShotClock(24)} variant="neutral" className="flex-1 py-2 text-xl font-black">24</Button>
                     <Button onClick={() => resetShotClock(14)} variant="neutral" className="flex-1 py-2 text-xl font-black">14</Button>
-                    <Button onClick={toggleShotClock} variant={isShotClockRunning ? "danger" : "success"} className="w-14" title={isShotClockRunning ? "Stop Shot Clock" : "Start Shot Clock"}>{isShotClockRunning ? <PauseIcon size={18}/> : <PlayIcon size={18}/>}</Button>
+                    <Button onClick={toggleShotClock} variant={isShotClockRunning ? "danger" : "success"} className="w-14" title={isShotClockRunning ? "ショットクロック停止" : "ショットクロック開始"}>{isShotClockRunning ? <PauseIcon size={18}/> : <PlayIcon size={18}/>}</Button>
                   </div>
                 </div>
               )}
 
               <div className="bg-gray-800 rounded-xl p-3 flex flex-col items-center justify-center flex-1 min-h-[80px]">
-                <span className="text-gray-400 text-[10px] font-bold mb-1 uppercase tracking-wider">Period</span>
+                <span className="text-gray-400 text-[10px] font-bold mb-1 uppercase tracking-wider">ピリオド</span>
                 <div className="flex items-center gap-6">
                   <button onClick={() => setPeriod(Math.max(1, period - 1))} className="text-gray-500 hover:text-white p-2 active:scale-90"><RewindIcon size={20}/></button>
                   <span className="text-4xl font-bold text-green-400">Q{period}</span>
@@ -475,6 +555,7 @@
             </div>
           </main>
           {showSettings && <SettingsModal />}
+          {showHelp && <HelpModal />}
         </div>
       );
     }
